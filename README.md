@@ -12,14 +12,16 @@
 ├── claude-code/   # Claude Code 用設定 (.claude/ 配下に配布する想定)
 ├── cursor/        # Cursor 用ルール
 ├── codex/         # Codex 用 AGENTS.md
-└── copilot/       # GitHub Copilot 用 instructions
+├── copilot/       # GitHub Copilot 用 instructions
+└── gemini/        # Gemini CLI 用設定 (.gemini/ と GEMINI.md)
 ```
 
-各ディレクトリ配下のファイルは、対応するツールが読み込む配置 (`.claude/`, `.cursor/`, など) にそのままコピーまたは同期されることを想定しています。
+各ディレクトリ配下のファイルは、対応するツールが読み込む配置 (`.claude/`, `.cursor/`, `.gemini/`, など) にそのままコピーまたは同期されることを想定しています。
 
 ## 運用方針
 
 - 各エージェント固有の構文・ファイル形式に依存する設定は、それぞれのディレクトリで管理する。
+- AI Agent の設定を追加・変更する場合は、ツール利用条件、権限、メモリ管理、検証ループなどの安全原則が守られているか事前にレビューする。具体的な観点は各ディレクトリの `README.md` を参照する。
 
 ## 利用方法
 
