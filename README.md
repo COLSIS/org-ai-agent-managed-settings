@@ -1,5 +1,7 @@
 # org-ai-agent-configs
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 社内で利用する各種コーディングエージェントについて、最低限のセキュリティ設定を強制するManagedファイルを管理します。
 
 - 主に、セキュリティを重視した設定となります。
