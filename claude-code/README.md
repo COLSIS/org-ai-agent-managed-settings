@@ -1,80 +1,58 @@
-# Claude Code
+# Claude Code Managed Settings
 
-Claude Code を社内で安全に利用するためのサンプル設定です。
+社内配布用 Claude Code の `managed-settings.json` の内容と意図を説明します。
 
-各利用者が `~/.claude/CLAUDE.md` や `~/.claude/settings.json` を追加・変更する場合は、AI Agent に任せる判断範囲を明確に制限できているか、事前にレビューすることを推奨します。
+- 配置先: `/Library/Application Support/ClaudeCode/managed-settings.json`（macOS）
+- 本ファイル（managed 設定）の値は、ユーザー設定（`~/.claude/settings.json` 等）から上書きできません。
+- 公式リファレンス: <https://code.claude.com/docs/ja/settings>
 
-## 設定レビューの推奨観点
+## 設定構成
 
-Claude Code 用の設定ファイルをレビューする際は、少なくとも以下の原則が守られているか確認してください。
+### `permissions.disableBypassPermissionsMode: "disable"`
 
-### 1. ハーネスパラダイム
+`--dangerously-skip-permissions` フラグおよび `bypassPermissions` モードを禁止します。これにより、本ファイルで定義した `deny` / `ask` ルールを常時有効化します。
 
-- ツールの使用条件・禁止事項を明示的に定義しているか。
-- モデルの判断に任せたくない領域をルールとして書き出しているか。
+### `permissions.deny`
 
-### 2. ツールコントラクト
+マッチした操作を**完全にブロック**します。確認プロンプトは表示されず、ユーザー側設定で上書きもできません。
 
-- カスタム Skills に入力、出力、副作用、権限を統一して記述しているか。
-- スラッシュコマンドに `allowed-tools` と `description` を必ず書いているか。
+| カテゴリ | 対象 |
+|---|---|
+| 秘匿ファイルの読み書き（Read/Edit） | `.env*`, `credentials*`, `*.pem`, `*.key`, `*secret*`, `~/.ssh/**`, `~/.aws/**`, `~/.config/gcloud/**`, `~/.azure/**` |
+| 秘匿ファイルの `cat` 経由読み出し | `cat .env*`, `cat credentials*`, `cat *.pem`, `cat *.key`, `cat *secret*`, `cat ~/.ssh/*`, `cat ~/.aws/*`, `cat ~/.config/gcloud/*`, `cat ~/.azure/*` |
+| 破壊的なシェル操作 | `rm -rf *`, `rm -rf /`, `sudo *`, `dd *`, `mkfs*` |
+| 任意コード実行 | `eval *` |
+| ネットワーク接続／リモート実行 | `nc *`, `telnet *`, `curl`/`wget` からの ` \| bash` / ` \| sh` |
+| Git 事故防止 | `git push --force*`, `git push -f*`, `git reset --hard*` |
 
-### 3. クエリエンジン
+### `permissions.ask`
 
-- エラー時の回復手順、フォールバックを定義しているか。
-- 連続失敗時に立ち止まるルールがあるか。
+マッチした操作の実行前に**確認プロンプトを表示**します。業務上必要となる場面はあるが、誤操作時の影響が大きいコマンドが対象です。
 
-### 4. パーミッション
+| カテゴリ | 対象 |
+|---|---|
+| 権限変更 | `chmod *`, `chown *` |
+| ネットワーク取得 | `curl *`, `wget *` |
+| Git フック迂回 | `git commit --no-verify` |
+| パッケージ公開 | `npm publish`, `twine upload`, `pip * upload*` |
+| クラウド／IaC 削除 | `aws * delete*`, `terraform destroy*`, `gcloud * delete*`, `kubectl delete*`, `helm uninstall*` |
 
-- 機密ファイルへのアクセス制限を `settings.json` に明記しているか。
-- Deny / Allow リストを「早期拒否・晩期承認」の順で設計しているか。
+### `sandbox`
 
-### 5. メモリ管理
+Claude Code のサンドボックスを有効化し、エージェントによる任意操作の影響範囲を制限します。
 
-- `memories/` ディレクトリで短期、中期、長期の情報を分離しているか。
-- 常時参照する情報を数百文字以内に収めているか。
+| キー | 値 | 効果 |
+|---|---|---|
+| `enabled` | `true` | サンドボックスを有効化 |
+| `allowUnsandboxedCommands` | `false` | サンドボックス外でのコマンド実行を不許可 |
+| `enableWeakerNestedSandbox` | `false` | 弱いネストサンドボックスを許可しない |
+| `filesystem.denyRead` | `["~/"]` | ホーム配下の読み取りを既定で禁止 |
+| `filesystem.allowRead` | `["."]` | 作業ディレクトリ配下は読み取り許可 |
 
-### 6. キャッシュ最適化
+### `enableAllProjectMcpServers: false`
 
-- 変更頻度の低いルールをファイル上部に配置しているか。
-- 時刻や動的情報を静的領域に混ぜていないか。
+プロジェクトリポジトリの `.mcp.json` に定義された MCP サーバを**自動承認しない**設定です。デフォルト値と同じですが、ユーザーが `true` に変更することを禁止する目的で managed 側に明示しています。
 
-### 7. 検証ループ
+## 評価順序
 
-- 「動作を証明できるまで完了としない」ルールがあるか。
-- テスト、ログ確認、ビルド確認を明文化しているか。
-
-## レビュー用プロンプト例
-
-```text
-~/.claude/CLAUDE.md, ~/.claude/settings.json について、以下の観点で内容を確認して、問題点を指摘してください。
-
-# CLAUDE.md 設計チェックリスト（ハーネスパターン準拠）
-
-## 1. ハーネスパラダイム
-- ツールの使用条件・禁止事項を明示的に定義しているか
-- モデルの判断に任せたくない領域をルールとして書き出しているか
-
-## 2. ツールコントラクト
-- カスタム Skills に入力/出力/副作用/権限を統一記述しているか
-- スラッシュコマンドに allowed-tools と description を必ず書いているか
-
-## 3. クエリエンジン
-- エラー時の回復手順（フォールバック）を定義しているか
-- 連続失敗時に立ち止まるルールがあるか
-
-## 4. パーミッション
-- 機密ファイルへのアクセス制限を settings.json に明記しているか
-- Deny/Allow リストを「早期拒否・晩期承認」の順で設計しているか
-
-## 5. メモリ管理
-- memories/ ディレクトリで短期/中期/長期の情報を分離しているか
-- 常時参照する情報を数百文字以内に収めているか
-
-## 6. キャッシュ最適化
-- 変更頻度の低いルールをファイル上部に配置しているか
-- 時刻や動的情報を静的領域に混ぜていないか
-
-## 7. 検証ループ
-- 「動作を証明できるまで完了としない」ルールがあるか
-- テスト・ログ確認・ビルド確認を明文化しているか
-```
+Claude Code の permission ルールは `deny → ask → allow` の順で評価され、最初にマッチしたルールが採用されます。`deny` は他のレベル（ユーザー／プロジェクト）の `allow` で上書きされません。

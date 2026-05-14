@@ -1,0 +1,25 @@
+# Codex CLI 社内配布用 managed config（デフォルト値の強制）
+#
+# 配置先:
+#   macOS / Linux: /etc/codex/managed_config.toml
+#
+# ユーザーが未設定の項目に対するデフォルト値を管理側で固定します。
+# ユーザーが requirements.toml の許可範囲内で明示的に値を設定した場合は、そちらが優先されます。
+# 公式リファレンス: https://developers.openai.com/codex/enterprise/managed-configuration
+
+# コマンド実行前に都度承認を要求
+approval_policy = "on-request"
+
+# ワークスペース内への書き込みのみ許可
+sandbox_mode = "workspace-write"
+
+# キャッシュ済み検索結果のみ使用（外部送信抑制）
+web_search = "cached"
+
+# workspace-write モードでもネットワークアクセスを遮断
+[sandbox_workspace_write]
+network_access = false
+
+# OpenTelemetry テレメトリにユーザープロンプトを送信しない
+[otel]
+log_user_prompt = false
