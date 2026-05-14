@@ -1,0 +1,85 @@
+# Codex CLI 社内配布用 managed enforcement 設定
+#
+# 配置先:
+#   macOS / Linux: /etc/codex/requirements.toml
+#
+# 本ファイルの設定値はユーザー設定（~/.codex/config.toml 等）から上書きされません。
+# 公式リファレンス: https://developers.openai.com/codex/enterprise/managed-configuration
+
+# --------------------------------------------------------------------------
+# 採用可能な approval_policy / sandbox_mode / web_search_modes
+# - "never" 除外 → 承認スキップ禁止（claude-code の disableBypassPermissionsMode 相当）
+# - "danger-full-access" 除外 → sandbox バイパス禁止
+# - web 検索は cached のみ許可（外部送信抑制）
+# --------------------------------------------------------------------------
+allowed_approval_policies = ["untrusted", "on-request"]
+allowed_sandbox_modes = ["read-only", "workspace-write"]
+allowed_web_search_modes = ["cached"]
+
+# --------------------------------------------------------------------------
+# ファイル read の禁止
+# --------------------------------------------------------------------------
+[permissions.filesystem]
+deny_read = [
+  "**/.env*",
+  "**/*credential*",
+  "**/*.pem",
+  "**/*.key",
+  "**/*secret*",
+  "/root/.ssh",
+  "/root/.aws",
+  "/root/.config/gcloud",
+  "/root/.azure",
+  "/home/**/.ssh",
+  "/home/**/.aws",
+  "/home/**/.config/gcloud",
+  "/home/**/.azure",
+  "/Users/**/.ssh",
+  "/Users/**/.aws",
+  "/Users/**/.config/gcloud",
+  "/Users/**/.azure",
+]
+
+# --------------------------------------------------------------------------
+# 危険コマンドの prefix rules
+#   decision = "forbidden" → 完全ブロック
+#   decision = "prompt"    → 都度確認
+# pattern は公式準拠で { token = "..." } / { any_of = [...] } 形式を使用
+# --------------------------------------------------------------------------
+[rules]
+prefix_rules = [
+  # ---- forbidden ----
+  { pattern = [{ token = "sudo" }], decision = "forbidden", justification = "sudo は禁止" },
+  { pattern = [{ token = "rm" }, { any_of = ["-rf", "-fr", "-r"] }], decision = "forbidden", justification = "再帰削除は禁止" },
+  { pattern = [{ token = "dd" }], decision = "forbidden", justification = "ディスク破壊コマンドは禁止" },
+  { pattern = [{ token = "mkfs" }], decision = "forbidden", justification = "ファイルシステム作成は禁止" },
+  { pattern = [{ token = "nc" }], decision = "forbidden", justification = "netcat は禁止（情報持ち出し経路）" },
+  { pattern = [{ token = "telnet" }], decision = "forbidden", justification = "telnet は禁止（情報持ち出し経路）" },
+  { pattern = [{ token = "eval" }], decision = "forbidden", justification = "eval は禁止（任意コード実行）" },
+  { pattern = [{ token = "git" }, { token = "push" }, { any_of = ["--force", "-f"] }], decision = "forbidden", justification = "git 強制プッシュは禁止" },
+  { pattern = [{ token = "git" }, { token = "reset" }, { token = "--hard" }], decision = "forbidden", justification = "git hard reset は禁止" },
+  { pattern = [{ token = "git" }, { token = "commit" }, { token = "--no-verify" }], decision = "forbidden", justification = "--no-verify は禁止" },
+  { pattern = [{ token = "git" }, { token = "commit" }, { token = "-n" }], decision = "forbidden", justification = "--no-verify 短縮形も禁止" },
+
+  # ---- prompt ----
+  { pattern = [{ token = "chmod" }], decision = "prompt", justification = "パーミッション変更は要確認" },
+  { pattern = [{ token = "chown" }], decision = "prompt", justification = "オーナー変更は要確認" },
+  { pattern = [{ token = "npm" }, { token = "publish" }], decision = "prompt", justification = "パッケージ公開は要確認" },
+  { pattern = [{ token = "twine" }, { token = "upload" }], decision = "prompt", justification = "パッケージ公開は要確認" },
+  { pattern = [{ token = "terraform" }, { token = "destroy" }], decision = "prompt", justification = "IaC 破壊コマンドは要確認" },
+  { pattern = [{ token = "kubectl" }, { token = "delete" }], decision = "prompt", justification = "k8s リソース削除は要確認" },
+  { pattern = [{ token = "helm" }, { token = "uninstall" }], decision = "prompt", justification = "Helm アンインストールは要確認" },
+  { pattern = [{ token = "aws" }], decision = "prompt", justification = "AWS CLI 操作は要確認（削除系サブコマンドが多様なため全体を prompt）" },
+  { pattern = [{ token = "gcloud" }], decision = "prompt", justification = "gcloud 操作は要確認" },
+  { pattern = [{ any_of = ["curl", "wget"] }], decision = "prompt", justification = "ネットワーク取得は要確認（| bash 等の事故防止）" },
+]
+
+# --------------------------------------------------------------------------
+# 機能フラグの固定（公式推奨ベースラインに準拠）
+# --------------------------------------------------------------------------
+[features]
+personality = true       # 公式推奨で true 固定
+unified_exec = false     # 統合 exec を無効化（公式推奨、コマンド連結リスク低減）
+computer_use = false     # 画面操作機能は無効
+browser_use = false      # ブラウザ自動操作は無効
+in_app_browser = false   # in-app ブラウザは無効

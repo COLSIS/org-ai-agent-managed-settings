@@ -1,0 +1,73 @@
+{
+  "security": {
+    "disableYoloMode": true,
+    "disableAlwaysAllow": true,
+    "toolSandboxing": true,
+    "blockGitExtensions": true,
+    "folderTrust": {
+      "enabled": true
+    },
+    "environmentVariableRedaction": {
+      "enabled": true,
+      "blocked": [
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "AZURE_CLIENT_SECRET",
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "NPM_TOKEN",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "GEMINI_API_KEY"
+      ]
+    }
+  },
+  "tools": {
+    "sandbox": "docker",
+    "sandboxNetworkAccess": false,
+    "confirmationRequired": [
+      "run_shell_command(chmod)",
+      "run_shell_command(chown)",
+      "run_shell_command(curl)",
+      "run_shell_command(wget)",
+      "run_shell_command(npm publish)",
+      "run_shell_command(twine upload)",
+      "run_shell_command(aws)",
+      "run_shell_command(gcloud)",
+      "run_shell_command(terraform destroy)",
+      "run_shell_command(kubectl delete)",
+      "run_shell_command(helm uninstall)"
+    ],
+    "exclude": [
+      "run_shell_command(rm -rf)",
+      "run_shell_command(rm -fr)",
+      "run_shell_command(sudo)",
+      "run_shell_command(dd)",
+      "run_shell_command(mkfs)",
+      "run_shell_command(nc)",
+      "run_shell_command(telnet)",
+      "run_shell_command(eval)",
+      "run_shell_command(git push --force)",
+      "run_shell_command(git push -f)",
+      "run_shell_command(git reset --hard)",
+      "run_shell_command(git commit --no-verify)",
+      "run_shell_command(git commit -n)"
+    ]
+  },
+  "admin": {
+    "secureModeEnabled": true,
+    "extensions": {
+      "enabled": false
+    },
+    "mcp": {
+      "enabled": false
+    },
+    "skills": {
+      "enabled": false
+    }
+  },
+  "telemetry": {
+    "logPrompts": false
+  }
+}

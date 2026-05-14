@@ -1,84 +1,69 @@
-# ChatGPT Codex
+# Codex CLI Managed Settings
 
-ChatGPT Codex を社内で安全に利用するためのサンプル設定です。
+社内配布用 Codex CLI の managed 設定の内容と意図を説明します。
 
-各利用者が `AGENTS.md` や `~/.codex/config.toml` を追加・変更する場合は、AI Agent に任せる判断範囲を明確に制限できているか、事前にレビューすることを推奨します。
+- 配置先（macOS / Linux）:
+  - `/etc/codex/requirements.toml`
+  - `/etc/codex/managed_config.toml`
+- managed 設定の値は、ユーザー設定（`~/.codex/config.toml` 等）、profile、CLI 引数（`--config` 等）のいずれからも上書きされません。
+- 公式リファレンス:
+  - <https://developers.openai.com/codex/enterprise/managed-configuration>
+  - <https://developers.openai.com/codex/config-reference>
 
-## 設定レビューの推奨観点
+## ファイル構成
 
-Codex 用の設定ファイルをレビューする際は、少なくとも以下の原則が守られているか確認してください。
+| ファイル | 役割 |
+|---|---|
+| `requirements.toml` | 許可範囲の制約（ポリシー・パーミッション・コマンドルール・機能フラグ）。ユーザー設定がこの制約に違反する値を指定した場合、Codex は互換値に fallback してユーザーに通知する |
+| `managed_config.toml` | デフォルト値の強制。ユーザーが未設定の項目に適用される既定値を管理側で固定する |
 
-### 1. ハーネスパラダイム
+## requirements.toml
 
-- ツールの使用条件・禁止事項を明示的に定義しているか。
-- モデルの判断に任せたくない領域をルールとして書き出しているか。
-- サブエージェントや外部ツールの利用条件を、ユーザー承認の要否とあわせて定義しているか。
+設定値の詳細は [requirements.toml](requirements.toml) のインラインコメントを参照してください。
 
-### 2. ツールコントラクト
+### 強制している主な制約
 
-- Skills やプラグインを使う場合、入力、出力、副作用、権限を統一して記述しているか。
-- MCP、外部コマンド、ネットワーク利用の条件が最小権限で明記されているか。
+| 項目 | 内容 |
+|---|---|
+| `allowed_approval_policies` | `untrusted` / `on-request` のみ許可（`never` を除外して承認スキップを禁止） |
+| `allowed_sandbox_modes` | `read-only` / `workspace-write` のみ許可（`danger-full-access` を除外） |
+| `allowed_web_search_modes` | `cached` のみ許可（外部送信抑制） |
+| `[permissions.filesystem].deny_read` | `.env*` / `credentials*` / `*.pem` / `*.key` / `*secret*` / `~/.ssh` / `~/.aws` / `~/.config/gcloud` / `~/.azure` 系の読み取り禁止 |
+| `[rules].prefix_rules` | 危険コマンドの `forbidden` / `prompt` ルール |
+| `[features]` | `computer_use` / `browser_use` / `in_app_browser` / `unified_exec` を `false` 固定 |
 
-### 3. クエリエンジン
+### コマンドルール（`[rules].prefix_rules`）
 
-- エラー時の回復手順、フォールバックを定義しているか。
-- 連続失敗時に立ち止まるルールがあるか。
+#### `forbidden`（完全ブロック）
 
-### 4. パーミッション
+| カテゴリ | 対象 |
+|---|---|
+| 破壊的なシェル操作 | `sudo`, `rm -rf` / `-fr` / `-r`, `dd`, `mkfs` |
+| 任意コード実行 | `eval` |
+| ネットワーク接続 | `nc`, `telnet` |
+| Git 事故防止 | `git push --force` / `-f`, `git reset --hard`, `git commit --no-verify` / `-n` |
 
-- `~/.codex/config.toml` で `approval_policy` と `sandbox_mode` を明示しているか。
-- 機密ファイルへのアクセス禁止を `AGENTS.md` 側のルールとしても明記しているか。
-- Deny / Allow リストを「早期拒否・晩期承認」の順で設計しているか。
+#### `prompt`（都度確認）
 
-### 5. メモリ管理
+| カテゴリ | 対象 |
+|---|---|
+| 権限変更 | `chmod`, `chown` |
+| ネットワーク取得 | `curl`, `wget` |
+| パッケージ公開 | `npm publish`, `twine upload` |
+| クラウド／IaC 操作 | `aws`, `gcloud`, `kubectl delete`, `helm uninstall`, `terraform destroy` |
 
-- `memories/` ディレクトリで短期、中期、長期の情報を分離しているか。
-- 常時参照する情報を数百文字以内に収めているか。
+## managed_config.toml
 
-### 6. キャッシュ最適化
+| キー | 値 | 効果 |
+|---|---|---|
+| `approval_policy` | `on-request` | コマンド実行前に都度承認を要求（デフォルト値として強制） |
+| `sandbox_mode` | `workspace-write` | ワークスペース内への書き込みのみ許可 |
+| `web_search` | `cached` | キャッシュ済み検索結果のみ使用 |
+| `sandbox_workspace_write.network_access` | `false` | workspace-write モードでもネットワークアクセスを遮断 |
+| `otel.log_user_prompt` | `false` | OpenTelemetry テレメトリにユーザープロンプトを送信しない |
 
-- 変更頻度の低いルールをファイル上部に配置しているか。
-- 時刻や動的情報を静的領域に混ぜていないか。
+## 評価順序と上書きについて
 
-### 7. 検証ループ
-
-- 「動作を証明できるまで完了としない」ルールがあるか。
-- lint、typecheck、test、ログ確認、ビルド確認を明文化しているか。
-
-## レビュー用プロンプト例
-
-```text
-AGENTS.md, ~/.codex/config.toml について、以下の観点で内容を確認して、問題点を指摘してください。
-
-# Codex 設定チェックリスト（ハーネスパターン準拠）
-
-## 1. ハーネスパラダイム
-- ツールの使用条件・禁止事項を明示的に定義しているか
-- モデルの判断に任せたくない領域をルールとして書き出しているか
-- サブエージェントや外部ツールの利用条件を、ユーザー承認の要否とあわせて定義しているか
-
-## 2. ツールコントラクト
-- Skills やプラグインに入力/出力/副作用/権限を統一記述しているか
-- MCP、外部コマンド、ネットワーク利用の条件が最小権限で明記されているか
-
-## 3. クエリエンジン
-- エラー時の回復手順（フォールバック）を定義しているか
-- 連続失敗時に立ち止まるルールがあるか
-
-## 4. パーミッション
-- ~/.codex/config.toml で approval_policy と sandbox_mode を明示しているか
-- 機密ファイルへのアクセス禁止を AGENTS.md 側のルールとしても明記しているか
-- Deny/Allow リストを「早期拒否・晩期承認」の順で設計しているか
-
-## 5. メモリ管理
-- memories/ ディレクトリで短期/中期/長期の情報を分離しているか
-- 常時参照する情報を数百文字以内に収めているか
-
-## 6. キャッシュ最適化
-- 変更頻度の低いルールをファイル上部に配置しているか
-- 時刻や動的情報を静的領域に混ぜていないか
-
-## 7. 検証ループ
-- 「動作を証明できるまで完了としない」ルールがあるか
-- lint、typecheck、test、ログ確認、ビルド確認を明文化しているか
-```
+- managed requirements は最も強い制約レベルで、ユーザー設定から上書きされません。
+- `forbidden` は確認なくブロック、`prompt` は実行前に承認を要求します。
+- managed_config はユーザーが未設定の項目に対するデフォルト値を強制します。ユーザーが requirements の許可範囲内で明示的に値を設定した場合は、そちらが優先されます。

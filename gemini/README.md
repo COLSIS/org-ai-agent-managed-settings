@@ -1,96 +1,96 @@
-# Gemini CLI
+# Gemini CLI Managed Settings
 
-Gemini CLI を社内で安全に利用するためのサンプル設定です。
+社内配布用 Gemini CLI の `settings.json`（system-level settings）の内容と意図を説明します。
 
-各利用者が `~/.gemini/settings.json`、プロジェクト配下の `.gemini/settings.json`、`GEMINI.md` を追加・変更する場合は、AI Agent に任せる判断範囲を明確に制限できているか、事前にレビューすることを推奨します。
+- 配置先（macOS）: `/Library/Application Support/GeminiCli/settings.json`
+- 配置先（Linux）: `/etc/gemini-cli/settings.json`
+- wrapper script 配置先: `/usr/local/bin/gemini`
+- system-level settings は、ユーザー設定（`~/.gemini/settings.json`）やプロジェクト設定（`.gemini/settings.json`）より優先されます。
+- 環境変数やコマンドライン引数は system-level settings より高い優先度を持つため、wrapper script で `GEMINI_CLI_SYSTEM_SETTINGS_PATH` を管理対象パスに固定します。
+- 公式リファレンス:
+  - <https://www.geminicli.com/docs/cli/enterprise>
+  - <https://www.geminicli.com/docs/reference/configuration>
 
-## 設定ファイル
+## wrapper script
 
-- `.gemini/settings.json`: Gemini CLI のワークスペース設定です。ユーザー設定より優先されます。
-- `GEMINI.md`: Gemini CLI が読み込むプロジェクト向けの指示、文脈ファイルです。必要に応じて利用者側で作成します。
-- `.geminiignore`: Gemini CLI のファイル探索や文脈収集から除外するパスを定義します。
+[gemini-wrapper.sh](gemini-wrapper.sh) は、会社管理の system settings path を環境変数で指定したうえで、本物の Gemini CLI を起動するための薄い wrapper です。
 
-## 設定レビューの推奨観点
+インストーラはこの wrapper を `/usr/local/bin/gemini` に配置します。既に同パスに非管理の `gemini` が存在する場合は、パッケージマネージャで導入された実体を壊さないよう上書きせずスキップします。
 
-Gemini CLI 用の設定ファイルをレビューする際は、少なくとも以下の原則が守られているか確認してください。
+wrapper の動作:
 
-### 1. ハーネスパラダイム
+1. OS に応じて `GEMINI_CLI_SYSTEM_SETTINGS_PATH` を設定
+2. `PATH` 上から wrapper 自身以外の `gemini` 実体を探索
+3. 見つかった実体に `exec` で処理を引き渡し
 
-- ツールの使用条件・禁止事項を明示的に定義しているか。
-- モデルの判断に任せたくない領域をルールとして書き出しているか。
-- `GEMINI.md` に、編集、実行、外部アクセス、確認が必要な操作の境界を明記しているか。
+本物の Gemini CLI が `PATH` 上に見つからない環境では、`ORG_GEMINI_REAL_BINARY` に実体パスを指定できます。
 
-### 2. ツールコントラクト
-
-- MCP サーバーや外部コマンドを使う場合、入力、出力、副作用、権限を統一して記述しているか。
-- `tools.allowed` に自動承認してよい操作だけを最小限で定義しているか。
-- `mcpServers` を設定する場合、`trust`、`includeTools`、`excludeTools` の扱いを明示しているか。
-
-### 3. クエリエンジン
-
-- エラー時の回復手順、フォールバックを定義しているか。
-- 連続失敗時に立ち止まるルールがあるか。
-
-### 4. パーミッション
-
-- `general.defaultApprovalMode` が安全側の値になっているか。
-- `tools.sandbox` や `tools.allowed` が最小権限で設定されているか。
-- 機密ファイル、認証情報、秘密鍵へのアクセス禁止を `GEMINI.md` と `.geminiignore` に明記しているか。
-- Deny / Allow リストを「早期拒否・晩期承認」の順で設計しているか。
-
-### 5. メモリ管理
-
-- `GEMINI.md` に常時参照する静的ルールのみを書いているか。
-- 案件固有、作業中、一時的な情報を静的な文脈ファイルに混ぜていないか。
-- `/memory show` や `/memory refresh` で読み込まれる内容を確認する運用があるか。
-
-### 6. キャッシュ最適化
-
-- 変更頻度の低いルールをファイル上部に配置しているか。
-- 時刻や動的情報を静的領域に混ぜていないか。
-
-### 7. 検証ループ
-
-- 「動作を証明できるまで完了としない」ルールがあるか。
-- lint、typecheck、test、ログ確認、ビルド確認を明文化しているか。
-
-## レビュー用プロンプト例
-
-```text
-~/.gemini/settings.json, .gemini/settings.json, GEMINI.md, .geminiignore について、以下の観点で内容を確認して、問題点を指摘してください。
-
-# Gemini CLI 設定チェックリスト（ハーネスパターン準拠）
-
-## 1. ハーネスパラダイム
-- ツールの使用条件・禁止事項を明示的に定義しているか
-- モデルの判断に任せたくない領域をルールとして書き出しているか
-- GEMINI.md に、編集、実行、外部アクセス、確認が必要な操作の境界を明記しているか
-
-## 2. ツールコントラクト
-- MCP サーバーや外部コマンドを使う場合、入力/出力/副作用/権限を統一記述しているか
-- tools.allowed に自動承認してよい操作だけを最小限で定義しているか
-- mcpServers を設定する場合、trust、includeTools、excludeTools の扱いを明示しているか
-
-## 3. クエリエンジン
-- エラー時の回復手順（フォールバック）を定義しているか
-- 連続失敗時に立ち止まるルールがあるか
-
-## 4. パーミッション
-- general.defaultApprovalMode が安全側の値になっているか
-- tools.sandbox や tools.allowed が最小権限で設定されているか
-- 機密ファイル、認証情報、秘密鍵へのアクセス禁止を GEMINI.md と .geminiignore に明記しているか
-- Deny/Allow リストを「早期拒否・晩期承認」の順で設計しているか
-
-## 5. メモリ管理
-- GEMINI.md に常時参照する静的ルールのみを書いているか
-- 案件固有、作業中、一時的な情報を静的な文脈ファイルに混ぜていないか
-- /memory show や /memory refresh で読み込まれる内容を確認する運用があるか
-
-## 6. キャッシュ最適化
-- 変更頻度の低いルールをファイル上部に配置しているか
-- 時刻や動的情報を静的領域に混ぜていないか
-
-## 7. 検証ループ
-- 「動作を証明できるまで完了としない」ルールがあるか
-- lint、typecheck、test、ログ確認、ビルド確認を明文化しているか
+```bash
+ORG_GEMINI_REAL_BINARY=/opt/homebrew/bin/gemini /usr/local/bin/gemini
 ```
+
+> 注意: `/usr/local/bin` が本物の `gemini` より前に `PATH` 上で解決される必要があります。MDM や shell profile 配布で PATH を管理してください。
+
+## 設定構成
+
+### `security` — セキュリティ設定
+
+| キー | 値 | 効果 |
+|---|---|---|
+| `disableYoloMode` | `true` | YOLO モード（全ツール自動承認）を禁止 |
+| `disableAlwaysAllow` | `true` | 「常に許可」による永続的なツール承認を禁止 |
+| `toolSandboxing` | `true` | ツール実行のサンドボックスを有効化 |
+| `blockGitExtensions` | `true` | Git 経由の拡張機能インストールをブロック |
+| `folderTrust.enabled` | `true` | フォルダ信頼メカニズムを有効化 |
+| `environmentVariableRedaction` | 有効 + ブロックリスト | 機密性の高い環境変数（クラウド認証キー、APIキー等）をモデルから秘匿 |
+
+### `tools` — ツール実行制御
+
+#### `sandbox` / `sandboxNetworkAccess`
+
+Docker コンテナ内でのサンドボックス実行を強制し、ネットワークアクセスを遮断します。
+
+#### `exclude`（完全ブロック）
+
+| カテゴリ | 対象 |
+|---|---|
+| 破壊的なシェル操作 | `rm -rf`, `rm -fr`, `sudo`, `dd`, `mkfs` |
+| 任意コード実行 | `eval` |
+| ネットワーク接続 | `nc`, `telnet` |
+| Git 事故防止 | `git push --force` / `-f`, `git reset --hard`, `git commit --no-verify` / `-n` |
+
+#### `confirmationRequired`（都度確認）
+
+| カテゴリ | 対象 |
+|---|---|
+| 権限変更 | `chmod`, `chown` |
+| ネットワーク取得 | `curl`, `wget` |
+| パッケージ公開 | `npm publish`, `twine upload` |
+| クラウド／IaC 操作 | `aws`, `gcloud`, `terraform destroy`, `kubectl delete`, `helm uninstall` |
+
+### `admin` — 管理者制御
+
+| キー | 値 | 効果 |
+|---|---|---|
+| `secureModeEnabled` | `true` | セキュアモードを有効化（YOLO モード・Always Allow を強制的に無効化） |
+| `extensions.enabled` | `false` | 拡張機能のインストール・使用を禁止 |
+| `mcp.enabled` | `false` | MCP サーバの使用を禁止 |
+| `skills.enabled` | `false` | Agent Skills を無効化 |
+
+### `telemetry` — テレメトリ
+
+| キー | 値 | 効果 |
+|---|---|---|
+| `logPrompts` | `false` | テレメトリにユーザープロンプトを送信しない |
+
+## 設定階層（優先度順）
+
+1. Default values（最低）
+2. System defaults（`/etc/gemini-cli/system-defaults.json`）
+3. User settings（`~/.gemini/settings.json`）
+4. Project settings（`.gemini/settings.json`）
+5. **System settings**（本ファイルの配置先）
+6. 環境変数
+7. コマンドライン引数
+
+本ファイルは「System settings」として配置するため、ユーザー設定・プロジェクト設定より優先されます。環境変数による system settings path の差し替えを抑止するため、通常利用では wrapper script 経由で Gemini CLI を起動してください。
