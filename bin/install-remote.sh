@@ -6,10 +6,10 @@ set -euo pipefail
 #
 # curl -sL https://raw.githubusercontent.com/COLSIS/org-ai-agent-configs/main/bin/install-remote.sh | sudo bash
 #
-# 一時ディレクトリにリポジトリを clone し、install.sh を実行します。
+# 一時ディレクトリにリポジトリを展開し、install.sh を実行します。
 # ==========================================================================
 
-REPO_URL="https://github.com/COLSIS/org-ai-agent-configs.git"
+REPO="COLSIS/org-ai-agent-configs"
 BRANCH="main"
 
 # --------------------------------------------------------------------------
@@ -22,21 +22,24 @@ if [[ "$(id -u)" -ne 0 ]]; then
 fi
 
 # --------------------------------------------------------------------------
-# git チェック
+# 依存コマンドチェック
 # --------------------------------------------------------------------------
-if ! command -v git &> /dev/null; then
-  echo "Error: git is required but not installed." >&2
-  exit 1
-fi
+for cmd in curl tar; do
+  if ! command -v "$cmd" &> /dev/null; then
+    echo "Error: ${cmd} is required but not installed." >&2
+    exit 1
+  fi
+done
 
 # --------------------------------------------------------------------------
-# 一時ディレクトリに clone → install.sh 実行 → クリーンアップ
+# 一時ディレクトリに展開 → install.sh 実行 → クリーンアップ
 # --------------------------------------------------------------------------
 TMPDIR_WORK="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_WORK"' EXIT
 
-echo "Cloning ${REPO_URL} (branch: ${BRANCH}) ..."
-git clone --depth 1 --branch "$BRANCH" "$REPO_URL" "$TMPDIR_WORK/repo" 2>&1 | sed 's/^/  /'
+echo "Downloading ${REPO} (${BRANCH}) ..."
+curl -fsSL "https://github.com/${REPO}/archive/${BRANCH}.tar.gz" \
+  | tar -xz -C "$TMPDIR_WORK" --strip-components=1
 echo ""
 
-bash "$TMPDIR_WORK/repo/bin/install.sh"
+"$TMPDIR_WORK/bin/install.sh"

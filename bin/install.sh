@@ -37,9 +37,7 @@ esac
 # ヘルパー関数
 # --------------------------------------------------------------------------
 install_file() {
-  local src="$1"
-  local dest_dir="$2"
-  local dest_name="$3"
+  local src="$1" dest_dir="$2" dest_name="$3" mode="${4:-644}"
   local dest="${dest_dir}/${dest_name}"
 
   if [[ ! -f "$src" ]]; then
@@ -47,15 +45,13 @@ install_file() {
     return
   fi
 
-  # ディレクトリ作成
   if [[ ! -d "$dest_dir" ]]; then
     mkdir -p "$dest_dir"
     echo "  MKDIR: ${dest_dir}"
   fi
 
-  # 既存ファイルのバックアップ
   if [[ -f "$dest" ]]; then
-    if diff -q "$src" "$dest" > /dev/null 2>&1; then
+    if cmp -s "$src" "$dest"; then
       echo "  UNCHANGED: ${dest}"
       return
     fi
@@ -64,45 +60,24 @@ install_file() {
   fi
 
   cp "$src" "$dest"
-  chmod 644 "$dest"
+  chmod "$mode" "$dest"
   echo "  INSTALL: ${dest}"
 }
 
-install_executable_file() {
-  local src="$1"
-  local dest_dir="$2"
-  local dest_name="$3"
+install_gemini_wrapper() {
+  local src="$1" dest_dir="$2" dest_name="$3"
   local dest="${dest_dir}/${dest_name}"
 
-  if [[ ! -f "$src" ]]; then
-    echo "  SKIP: ${src} (source not found)"
+  # 既存の非 managed バイナリ（実体の gemini CLI）を誤って上書きしないためのガード。
+  # ORG_GEMINI_WRAPPER_ACTIVE は当 wrapper が export している環境変数で、
+  # 既設ファイルにこの文字列が含まれていれば「以前の wrapper」とみなして上書きを許可する。
+  if [[ -f "$src" && -f "$dest" ]] && ! cmp -s "$src" "$dest" \
+       && ! grep -q "ORG_GEMINI_WRAPPER_ACTIVE" "$dest" 2>/dev/null; then
+    echo "  SKIP: ${dest} (existing non-managed executable; install wrapper manually earlier in PATH)"
     return
   fi
 
-  if [[ ! -d "$dest_dir" ]]; then
-    mkdir -p "$dest_dir"
-    echo "  MKDIR: ${dest_dir}"
-  fi
-
-  if [[ -f "$dest" ]]; then
-    if diff -q "$src" "$dest" > /dev/null 2>&1; then
-      echo "  UNCHANGED: ${dest}"
-      chmod 755 "$dest"
-      return
-    fi
-
-    if ! grep -q "ORG_GEMINI_WRAPPER_ACTIVE" "$dest" 2>/dev/null; then
-      echo "  SKIP: ${dest} (existing non-managed executable; install wrapper manually earlier in PATH)"
-      return
-    fi
-
-    cp "$dest" "${dest}${BACKUP_SUFFIX}"
-    echo "  BACKUP: ${dest} -> ${dest}${BACKUP_SUFFIX}"
-  fi
-
-  cp "$src" "$dest"
-  chmod 755 "$dest"
-  echo "  INSTALL: ${dest}"
+  install_file "$src" "$dest_dir" "$dest_name" 755
 }
 
 # --------------------------------------------------------------------------
@@ -118,20 +93,20 @@ fi
 # インストール実行
 # --------------------------------------------------------------------------
 echo "=== org-ai-agent-configs installer ==="
-echo ""
+echo
 
 echo "[Claude Code]"
 install_file "${REPO_ROOT}/claude-code/managed-settings.json" "$CLAUDE_CODE_DIR" "managed-settings.json"
-echo ""
+echo
 
 echo "[Codex]"
 install_file "${REPO_ROOT}/codex/requirements.toml" "$CODEX_DIR" "requirements.toml"
 install_file "${REPO_ROOT}/codex/managed_config.toml" "$CODEX_DIR" "managed_config.toml"
-echo ""
+echo
 
 echo "[Gemini]"
 install_file "${REPO_ROOT}/gemini/settings.json" "$GEMINI_DIR" "settings.json"
-install_executable_file "${REPO_ROOT}/gemini/gemini-wrapper.sh" "$GEMINI_WRAPPER_DIR" "gemini"
-echo ""
+install_gemini_wrapper "${REPO_ROOT}/gemini/gemini-wrapper.sh" "$GEMINI_WRAPPER_DIR" "gemini"
+echo
 
 echo "=== Done ==="
