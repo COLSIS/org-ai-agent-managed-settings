@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==========================================================================
-# org-ai-agent-configs installer
+# org-ai-agent-managed-settings installer
 #
 # 各コーディングエージェントの managed 設定ファイルをシステムに配置します。
 # sudo 権限が必要です。
@@ -92,7 +92,7 @@ fi
 # --------------------------------------------------------------------------
 # インストール実行
 # --------------------------------------------------------------------------
-echo "=== org-ai-agent-configs installer ==="
+echo "=== org-ai-agent-managed-settings installer ==="
 echo
 
 echo "[Claude Code]"

@@ -1,4 +1,4 @@
-# org-ai-agent-configs
+# org-ai-agent-managed-settings
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -28,14 +28,14 @@
 ### 方法 1: リモート実行（推奨） ※Publicリポジトリ化の後に動作可能
 
 ```bash
-curl -sL https://raw.githubusercontent.com/COLSIS/org-ai-agent-configs/main/bin/install-remote.sh | sudo bash
+curl -sL https://raw.githubusercontent.com/COLSIS/org-ai-agent-managed-settings/main/bin/install-remote.sh | sudo bash
 ```
 
 ### 方法 2: clone してから実行
 
 ```bash
-git clone https://github.com/COLSIS/org-ai-agent-configs.git
-cd org-ai-agent-configs
+git clone https://github.com/COLSIS/org-ai-agent-managed-settings.git
+cd org-ai-agent-managed-settings
 sudo ./bin/install.sh
 ```
 

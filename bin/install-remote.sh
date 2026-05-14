@@ -2,14 +2,14 @@
 set -euo pipefail
 
 # ==========================================================================
-# org-ai-agent-configs remote installer
+# org-ai-agent-managed-settings remote installer
 #
-# curl -sL https://raw.githubusercontent.com/COLSIS/org-ai-agent-configs/main/bin/install-remote.sh | sudo bash
+# curl -sL https://raw.githubusercontent.com/COLSIS/org-ai-agent-managed-settings/main/bin/install-remote.sh | sudo bash
 #
 # 一時ディレクトリにリポジトリを展開し、install.sh を実行します。
 # ==========================================================================
 
-REPO="COLSIS/org-ai-agent-configs"
+REPO="COLSIS/org-ai-agent-managed-settings"
 BRANCH="main"
 
 # --------------------------------------------------------------------------
