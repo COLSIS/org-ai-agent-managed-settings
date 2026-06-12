@@ -83,3 +83,18 @@ unified_exec = false     # 統合 exec を無効化（公式推奨、コマン�
 computer_use = false     # 画面操作機能は無効
 browser_use = false      # ブラウザ自動操作は無効
 in_app_browser = false   # in-app ブラウザは無効
+
+# --------------------------------------------------------------------------
+# git リポジトリのコミットが可能なパーミッションを追加
+# --------------------------------------------------------------------------
+[permissions.workspace-git-write]
+description = "Allow workspace edits and Git operations"
+extends = ":workspace"
+
+[permissions.workspace-git-write.filesystem.":workspace_roots"]
+".git" = "write"
+
+[allowed_permission_profiles]
+":read-only" = true
+":workspace" = true
+workspace-git-write = true
