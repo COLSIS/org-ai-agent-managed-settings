@@ -68,7 +68,8 @@
     "enableWeakerNestedSandbox": false,
     "filesystem": {
       "denyRead": ["~/"],
-      "allowRead": ["."]
+      "allowRead": [".", "~/.gitconfig", "~/.gitignore_global", "~/.config/git/"],
+      "allowWrite": ["."]
     }
   },
   "enableAllProjectMcpServers": false
