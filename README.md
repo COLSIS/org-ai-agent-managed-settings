@@ -11,8 +11,8 @@
 ## 対応するコーディングエージェント / ツール
 
 - Claude Code
-- Codex（検証フェーズ）
-- Gemini（検証フェーズ）
+- Codex
+- Gemini
 - cursor (TBD)
 - copilot (TBD)
 
@@ -25,7 +25,7 @@
 
 ## インストール
 
-### 方法 1: リモート実行（推奨） ※Publicリポジトリ化の後に動作可能
+### 方法 1: リモート実行（推奨）
 
 ```bash
 curl -sL https://raw.githubusercontent.com/COLSIS/org-ai-agent-managed-settings/main/bin/install-remote.sh | sudo bash
